@@ -17,7 +17,11 @@
   "compileType": "miniprogram",
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {"type": "folder", "value": "backend"},
+      {"type": "folder", "value": "tests"},
+      {"type": "folder", "value": ".openidea"}
+    ],
     "include": []
   },
   "appid": "wx189e189ac1785738",

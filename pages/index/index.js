@@ -1,3 +1,4 @@
+const api = require('../../utils/api')
 // pages/index/index.js
 Page({
   data: {
@@ -9,39 +10,42 @@ Page({
     pendingCount: 0
   },
 
-  onLoad() {
-    this.loadChecklist()
-  },
-
   onShow() {
-    // 每次显示页面时重新加载数据
     this.loadChecklist()
   },
 
-  loadChecklist() {
-    const checklist = wx.getStorageSync('lifeChecklist') || []
-    const filteredList = this.filterChecklist(checklist, this.data.filterStatus)
-    
-    // 格式化时间
-    const formattedList = filteredList.map(item => {
-      return {
-        ...item,
-        createTimeStr: this.formatTime(item.createTime)
-      }
-    })
-    
-    // 计算统计数据
-    const totalCount = checklist.length
-    const completedCount = checklist.filter(item => item.status === 1).length
-    const pendingCount = checklist.filter(item => item.status === 0).length
-    
-    this.setData({
-      checklist: formattedList,
-      empty: formattedList.length === 0,
-      totalCount,
-      completedCount,
-      pendingCount
-    })
+  async onPullDownRefresh() {
+    await this.loadChecklist()
+    wx.stopPullDownRefresh()
+  },
+
+  async loadChecklist() {
+    const version = this.version = (this.version || 0) + 1
+    const auth = api.token()
+    this.setData({ cloud: !!auth, loading: true, failed: false, checklist: [], empty: false,
+      totalCount: 0, completedCount: 0, pendingCount: 0 })
+    this.rows = []
+    try {
+      const rows = auth ? await api.request('/wishes') : api.local()
+      if (version !== this.version) return
+      this.auth = auth
+      this.rows = rows
+      const completedCount = rows.filter(w => w.status === 1).length
+      this.setData({ totalCount: rows.length, completedCount, pendingCount: rows.length - completedCount })
+      this.showRows()
+    } catch (err) {
+      if (version !== this.version) return
+      api.notify(err)
+      this.setData({ failed: true })
+    } finally {
+      if (version === this.version) this.setData({ loading: false })
+    }
+  },
+
+  showRows() {
+    const checklist = this.filterChecklist(this.rows, this.data.filterStatus)
+      .map(w => ({ ...w, createTimeStr: this.formatTime(w.createTime) }))
+    this.setData({ checklist, empty: !checklist.length })
   },
 
   formatTime(timestamp) {
@@ -93,69 +97,52 @@ Page({
   },
 
   onFilterChange(e) {
-    const status = parseInt(e.currentTarget.dataset.status)
-    const checklist = wx.getStorageSync('lifeChecklist') || []
-    const filteredList = this.filterChecklist(checklist, status)
-    
-    // 格式化时间
-    const formattedList = filteredList.map(item => {
-      return {
-        ...item,
-        createTimeStr: this.formatTime(item.createTime)
-      }
-    })
-    
-    this.setData({
-      filterStatus: status,
-      checklist: formattedList,
-      empty: formattedList.length === 0
-    })
+    this.setData({ filterStatus: Number(e.currentTarget.dataset.status) })
+    this.showRows()
+  },
+
+  async update(id, fields) {
+    if (this.busy) return
+    if (api.token() !== this.auth) return this.loadChecklist()
+    this.busy = true
+    try {
+      await api.change(id, fields)
+      await this.loadChecklist()
+    } catch (err) {
+      api.notify(err)
+      if (api.token() !== this.auth) this.loadChecklist()
+    } finally { this.busy = false }
   },
 
   toggleStatus(e) {
-    const id = e.currentTarget.dataset.id
-    const checklist = wx.getStorageSync('lifeChecklist') || []
-    const index = checklist.findIndex(item => item.id === id)
-    
-    if (index !== -1) {
-      checklist[index].status = checklist[index].status === 0 ? 1 : 0
-      if (checklist[index].status === 1) {
-        checklist[index].completeTime = new Date().getTime()
-      }
-      wx.setStorageSync('lifeChecklist', checklist)
-      this.loadChecklist()
-      
-      // 显示提示
-      wx.showToast({
-        title: checklist[index].status === 1 ? '已完成！' : '已取消完成',
-        icon: 'success',
-        duration: 1500
-      })
-    }
+    const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
+    if (row) this.update(row.id, { status: 1 - row.status })
+  },
+
+  togglePublic(e) {
+    const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
+    if (!row || !this.auth) return
+    if (row.public) return this.update(row.id, { public: false })
+    wx.showModal({
+      title: '公开到愿望广场？',
+      content: '其他登录用户将看到标题和完整描述。请确认没有个人隐私信息。你可以随时撤回。',
+      confirmText: '确认公开',
+      success: r => { if (r.confirm) this.update(row.id, { public: true }) }
+    })
   },
 
   deleteItem(e) {
     const id = e.currentTarget.dataset.id
-    const that = this
-    
-    wx.showModal({
-      title: '确认删除',
-      content: '确定要删除这个愿望吗？',
-      success(res) {
-        if (res.confirm) {
-          const checklist = wx.getStorageSync('lifeChecklist') || []
-          const newChecklist = checklist.filter(item => item.id !== id)
-          wx.setStorageSync('lifeChecklist', newChecklist)
-          that.loadChecklist()
-          
-          wx.showToast({
-            title: '删除成功',
-            icon: 'success',
-            duration: 1500
-          })
-        }
-      }
-    })
+    wx.showModal({ title: '删除愿望？', content: '删除后无法恢复。',
+      success: r => { if (r.confirm) this.update(id) } })
+  },
+
+  goMe() { wx.switchTab({ url: '/pages/me/me' }) },
+
+  editItem(e) {
+    if (this.busy) return
+    if (this.auth !== api.token()) return this.loadChecklist()
+    wx.navigateTo({ url: '/pages/add/add?id=' + e.currentTarget.dataset.id })
   },
 
   goToAdd() {

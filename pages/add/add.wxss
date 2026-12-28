@@ -184,3 +184,4 @@
   line-height: 1.6;
 }
 
+.publish-line { display: flex; justify-content: space-between; align-items: center; }

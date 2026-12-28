@@ -1,0 +1,7 @@
+.metrics,.field { display:flex; align-items:center; justify-content:space-between; }
+.metrics { font-size:42rpx; font-weight:600; color:#5748b8; margin:36rpx 0 22rpx; }
+.field { font-size:28rpx; padding:32rpx 0; border-bottom:1rpx solid #eeeef7; }
+.field input { width:160rpx; text-align:right; }
+.field text,.field input { color:#5748b8; }
+.track,.fill { height:18rpx; background:#eeecfa; border-radius:20rpx; }
+.fill { background:linear-gradient(90deg,#6577ea,#9c6ade); }

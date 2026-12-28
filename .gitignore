@@ -1,0 +1,7 @@
+.openidea/
+.env
+.env.*
+backend/server
+backend/server.exe
+backend/lifechecklist
+backend/lifechecklist.exe

@@ -75,14 +75,14 @@ App({
 
     // 检查是否已有数据
     const existingData = wx.getStorageSync('lifeChecklist')
-    if (!existingData || existingData.length === 0) {
+    if (!Array.isArray(existingData)) {
       wx.setStorageSync('lifeChecklist', defaultData)
       wx.setStorageSync('nextId', defaultData.length + 1)
     } else {
       // 如果有数据但没有nextId，设置它
       const nextId = wx.getStorageSync('nextId')
       if (!nextId) {
-        const maxId = Math.max(...existingData.map(item => item.id))
+        const maxId = Math.max(0, ...existingData.map(item => item.id))
         wx.setStorageSync('nextId', maxId + 1)
       }
     }

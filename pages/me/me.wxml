@@ -1,0 +1,31 @@
+<view class="sheet">
+  <view class="panel hero">
+    <view class="heading">{{cloud ? '微信已登录' : '我的人生清单'}}</view>
+    <view class="caption">{{cloud ? '愿望与人生进度保存在云端' : '当前数据仅保存在本机。登录后可跨设备同步。'}}</view>
+    <button wx:if="{{!cloud}}" disabled="{{busy}}" bindtap="login">微信登录</button>
+    <button wx:else disabled="{{busy}}" bindtap="logout">退出登录</button>
+  </view>
+  <view wx:if="{{failed}}" class="panel caption" bindtap="onShow">{{busy ? '正在读取…' : '加载失败，点击重试'}}</view>
+  <block wx:else>
+    <view class="panel" wx:if="{{cloud && count}}">
+      <view class="heading">本机还有 {{count}} 条愿望</view>
+      <view class="caption">你可以将它们移入云端，或退出登录后继续在本机使用。</view>
+      <button disabled="{{busy}}" bindtap="migrate">移入云端</button>
+    </view>
+    <view class="panel">
+      <view class="heading">人生进度</view>
+      <block wx:if="{{stats}}">
+        <view class="metrics"><text>{{stats.age}} 周岁</text><text>{{stats.days}} 天</text></view>
+        <view class="track"><view class="fill" style="width:{{stats.percent}}%"></view></view>
+        <view class="caption">已度过目标年限的 {{stats.percent}}%</view>
+      </block>
+      <view wx:else class="caption">选择出生日期，看看你已经度过多少天。</view>
+      <picker disabled="{{busy}}" mode="date" start="1900-01-01" end="{{today}}" value="{{birthday || today}}" bindchange="birthday">
+        <view class="field">出生日期 <text>{{birthday || '请选择'}} ›</text></view>
+      </picker>
+      <view class="field">目标年龄（岁）<input disabled="{{busy}}" type="number" maxlength="3" value="{{years}}" bindinput="years"/></view>
+      <view class="caption">目标年龄由你设定，仅用于计算进度。生日不会展示在广场。</view>
+      <button disabled="{{busy}}" bindtap="save">{{cloud ? '保存到云端' : '保存到本机'}}</button>
+    </view>
+  </block>
+</view>

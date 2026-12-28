@@ -1,7 +1,9 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/add/add"
+    "pages/add/add",
+    "pages/square/square",
+    "pages/me/me"
   ],
   "window": {
     "backgroundTextStyle": "light",
@@ -11,6 +13,25 @@
     "backgroundColor": "#f5f5f9"
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "tabBar": {
+    "color": "#747789",
+    "selectedColor": "#5854cc",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "人生清单"
+      },
+      {
+        "pagePath": "pages/square/square",
+        "text": "愿望广场"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "个人中心"
+      }
+    ]
+  }
 }
-

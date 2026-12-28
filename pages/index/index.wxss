@@ -110,7 +110,12 @@
 
 .item-content {
   flex: 1;
+  min-width: 0;
+  word-break: break-all;
 }
+.sync-line, .visibility { font-size: 25rpx; color: #5651ba; padding: 0 30rpx 22rpx; }
+.visibility { padding: 10rpx 0 24rpx; }
+.item-footer { flex-wrap: wrap; gap: 10rpx; }
 
 .item-header {
   display: flex;
@@ -172,8 +177,10 @@
 
 .item-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 16rpx;
 }
+.btn-edit { background: #eeecff; color: #5147af; }
 
 .action-btn {
   padding: 12rpx 24rpx;

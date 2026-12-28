@@ -1,6 +1,8 @@
 <!--pages/add/add.wxml-->
 <view class="container">
-  <view class="form-container">
+  <view class="panel" wx:if="{{loading}}">正在读取愿望…</view>
+  <view class="panel" wx:elif="{{failed}}" bindtap="loadWish">无法读取愿望，点击重试</view>
+  <view class="form-container" wx:else>
     <!-- 标题输入 -->
     <view class="form-section">
       <view class="form-label">
@@ -59,10 +61,13 @@
       <view class="input-hint">选择这个愿望对你的重要程度</view>
     </view>
 
-    <!-- 操作按钮 -->
+    <view class="form-section" wx:if="{{editing && cloud}}">
+      <label class="publish-line">公开到愿望广场<switch color="#6366f1" checked="{{isPublic}}" bindchange="onVisibility" disabled="{{saving}}" /></label>
+      <view class="input-hint">{{isPublic ? '保存后其他用户可以看到标题和描述' : '保存后仅自己可见'}}</view>
+    </view>
     <view class="form-actions">
-      <button class="btn btn-reset" bindtap="onReset">重置</button>
-      <button class="btn btn-submit" bindtap="onSubmit">添加愿望</button>
+      <button class="btn btn-reset" disabled="{{saving}}" bindtap="onReset">{{editing ? '恢复原值' : '重置'}}</button>
+      <button class="btn btn-submit" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">{{editing ? '保存修改' : '添加愿望'}}</button>
     </view>
   </view>
 

@@ -16,7 +16,9 @@
     </view>
   </view>
 
-  <!-- 筛选标签 -->
+  <view class="sync-line" bindtap="goMe">{{cloud ? '云端清单 · 个人中心' : '仅保存在本机 · 去登录同步'}} ›</view>
+  <view class="sync-line" wx:if="{{loading}}">正在加载…</view>
+  <view class="sync-line" wx:if="{{failed}}" bindtap="loadChecklist">加载失败，点击重试</view>
   <view class="filter-tabs">
     <view 
       class="filter-tab {{filterStatus == -1 ? 'active' : ''}}"
@@ -55,9 +57,11 @@
             </view>
           </view>
           <view class="item-description">{{item.description}}</view>
+          <view wx:if="{{cloud}}" class="visibility" bindtap="togglePublic" data-id="{{item.id}}">{{item.public ? '已公开 · 撤回' : '仅自己可见 · 公开到广场'}}</view>
           <view class="item-footer">
             <view class="item-time">{{item.createTimeStr}}</view>
             <view class="item-actions">
+              <view class="action-btn btn-edit" data-id="{{item.id}}" bindtap="editItem">编辑</view>
               <view 
                 class="action-btn {{item.status == 1 ? 'btn-completed' : 'btn-complete'}}"
                 data-id="{{item.id}}"
@@ -87,10 +91,10 @@
     </block>
 
     <!-- 空状态 -->
-    <view class="empty-state" wx:if="{{empty}}">
+    <view class="empty-state" wx:if="{{empty && !loading && !failed}}">
       <view class="empty-icon">📝</view>
       <view class="empty-text">还没有愿望哦~</view>
-      <view class="empty-hint">点击下方"添加愿望"开始记录吧</view>
+      <view class="empty-hint">点击右下角 + 开始记录</view>
     </view>
   </view>
 

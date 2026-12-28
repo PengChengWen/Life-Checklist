@@ -10,4 +10,12 @@ page {
   min-height: 100vh;
   padding-bottom: 40rpx;
 }
+.sheet { padding: 30rpx; color: #24273e; }
+.panel { padding: 36rpx; background: white; border-radius: 30rpx; margin-bottom: 26rpx; box-shadow: 0 8rpx 30rpx #352c680b; word-break: break-all; }
+.heading { font-size: 36rpx; font-weight: 600; }
+.caption { color: #666b82; font-size: 27rpx; line-height: 1.7; margin-top: 14rpx; }
+.sheet button { margin-top: 30rpx; background: #5c55cb; color: white; border-radius: 60rpx; font-size: 29rpx; }
+.hero { color: white; background: linear-gradient(125deg,#5969da,#7650af); }
+.hero .caption { color: #f1efff; }
+.hero button { background: white; color: #5549b4; }
 
