@@ -1,85 +1,29 @@
-<!--pages/add/add.wxml-->
-<view class="container">
-  <view class="panel" wx:if="{{loading}}">正在读取愿望…</view>
-  <view class="panel" wx:elif="{{failed}}" bindtap="loadWish">无法读取愿望，点击重试</view>
-  <view class="form-container" wx:else>
-    <!-- 标题输入 -->
-    <view class="form-section">
-      <view class="form-label">
-        <text class="label-text">愿望标题</text>
-        <text class="label-required">*</text>
-      </view>
-      <input 
-        class="form-input"
-        placeholder="例如：环游世界"
-        value="{{title}}"
-        bindinput="onInputTitle"
-        maxlength="50"
-      />
-      <view class="input-hint">给你的愿望起一个简短有力的标题</view>
-    </view>
-
-    <!-- 描述输入 -->
-    <view class="form-section">
-      <view class="form-label">
-        <text class="label-text">愿望描述</text>
-        <text class="label-required">*</text>
-      </view>
-      <textarea 
-        class="form-textarea"
-        placeholder="详细描述一下你的愿望，包括你想要达成的目标..."
-        value="{{description}}"
-        bindinput="onInputDescription"
-        maxlength="500"
-        auto-height
-      />
-      <view class="input-hint">详细描述你的愿望，让目标更清晰</view>
-    </view>
-
-    <!-- 优先级选择 -->
-    <view class="form-section">
-      <view class="form-label">
-        <text class="label-text">优先级</text>
-      </view>
-      <view class="priority-selector">
-        <view 
-          wx:for="{{priorityOptions}}"
-          wx:key="value"
-          class="priority-option {{priority == item.value ? 'active' : ''}}"
-          data-priority="{{item.value}}"
-          bindtap="onPriorityChange"
-          style="border-color: {{priority == item.value ? item.color : '#e5e7eb'}}; color: {{priority == item.value ? item.color : '#6b7280'}}"
-        >
-          <text class="priority-label">{{item.label}}</text>
-          <view 
-            class="priority-dot"
-            wx:if="{{priority == item.value}}"
-            style="background-color: {{item.color}}"
-          ></view>
+<view class="screen">
+  <view style="height:{{top}}px"></view>
+  <view class="back row tap" style="height:{{bar}}px" bindtap="back"><view/>返回</view>
+  <view class="title">{{editing?'编辑愿望':'添加愿望'}}</view>
+  <view class="hint" wx:if="{{failed}}" bindtap="loadWish">读取失败，点此重试</view>
+  <view class="hint" wx:elif="{{!ready}}">正在读取…</view>
+  <block wx:else>
+    <view class="card form">
+      <view class="row"><view class="grow bold">愿望标题</view><text class="muted">{{title.length}}/50</text></view>
+      <input disabled="{{saving}}" value="{{title}}" bindinput="onInputTitle" placeholder="想做什么？" maxlength="50"/>
+      <view class="row section"><view class="grow bold">愿望描述</view><text class="muted">{{description.length}}/500</text></view>
+      <textarea disabled="{{saving}}" value="{{description}}" bindinput="onInputDescription" placeholder="写下你的计划和期待" maxlength="500" cursor-spacing="32"/>
+      <view class="bold section">优先级</view>
+      <view class="segment">
+        <view class="center {{index == priority ? 'selected':''}}" wx:for="{{labels}}" wx:key="*this" bindtap="onPriorityChange" data-priority="{{index}}">
+          <image class="icon" src="/assets/flag{{index}}.png"/>{{item}}
         </view>
       </view>
-      <view class="input-hint">选择这个愿望对你的重要程度</view>
+      <view class="publish row">
+        <image class="icon" src="/assets/{{isPublic?'globe':'lock'}}.png"/>
+        <view class="grow">公开到愿望广场</view>
+        <switch color="#34c759" checked="{{isPublic}}" bindchange="onVisibility" disabled="{{saving}}"/>
+      </view>
+      <view class="muted">{{isPublic?'其他用户可以看到标题和描述':'仅自己可见'}}</view>
     </view>
-
-    <view class="form-section" wx:if="{{editing && cloud}}">
-      <label class="publish-line">公开到愿望广场<switch color="#6366f1" checked="{{isPublic}}" bindchange="onVisibility" disabled="{{saving}}" /></label>
-      <view class="input-hint">{{isPublic ? '保存后其他用户可以看到标题和描述' : '保存后仅自己可见'}}</view>
-    </view>
-    <view class="form-actions">
-      <button class="btn btn-reset" disabled="{{saving}}" bindtap="onReset">{{editing ? '恢复原值' : '重置'}}</button>
-      <button class="btn btn-submit" loading="{{saving}}" disabled="{{saving}}" bindtap="onSubmit">{{editing ? '保存修改' : '添加愿望'}}</button>
-    </view>
-  </view>
-
-  <!-- 提示信息 -->
-  <view class="tips-section">
-    <view class="tips-title">💡 小贴士</view>
-    <view class="tips-content">
-      <text>• 写下你真正想做的事情，而不是别人期望的</text>
-      <text>• 愿望要具体明确，越详细越容易实现</text>
-      <text>• 定期回顾和更新你的清单，保持动力</text>
-      <text>• 完成愿望后记得标记，记录你的成长</text>
-    </view>
-  </view>
+    <button class="primary" loading="{{saving}}" disabled="{{saving || !title || !description}}" bindtap="onSubmit">{{editing?'保存修改':'添加愿望'}}</button>
+    <view class="reset center tap" bindtap="onReset">{{editing?'恢复原值':'重置'}}</view>
+  </block>
 </view>
-

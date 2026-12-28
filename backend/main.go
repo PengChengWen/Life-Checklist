@@ -122,11 +122,18 @@ func good(c *gin.Context, err error) bool {
 func invalid(c *gin.Context) { fail(c, 400, "请检查输入内容") }
 func digest(t string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(t))) }
 func token(c *gin.Context) string {
-	v, _ := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	v, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	if !ok || len(v) != 64 {
+		return ""
+	}
 	return v
 }
 func user(c *gin.Context) User { return c.MustGet("user").(User) }
 func (a API) auth(c *gin.Context) {
+	if token(c) == "" {
+		fail(c, 401, "请先登录")
+		return
+	}
 	var u User
 	err := a.db.Table("lc_users u").Select("u.*").Joins("JOIN lc_sessions s ON s.user_id=u.id").Where("s.hash=? AND s.expires>?", digest(token(c)), time.Now().Unix()).Take(&u).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -244,10 +251,16 @@ func (w *Wish) prepare(uid uint64) bool {
 }
 func (a API) add(c *gin.Context) {
 	var w Wish
-	if c.ShouldBindJSON(&w) != nil || !w.prepare(user(c).ID) {
+	if c.ShouldBindJSON(&w) != nil {
 		invalid(c)
 		return
 	}
+	publish := w.Public
+	if !w.prepare(user(c).ID) {
+		invalid(c)
+		return
+	}
+	w.Public = publish
 	if good(c, a.db.Create(&w).Error) {
 		c.JSON(201, w)
 	}

@@ -1,0 +1,12 @@
+<view class="login">
+  <view class="brand">
+    <image src="/assets/plane.png" mode="widthFix" class="plane"/>
+    <view class="name">人生清单</view>
+    <view class="slogan">记下想做的事，一件件去实现</view>
+  </view>
+  <button class="primary wechat" bindtap="login" loading="{{busy}}" disabled="{{busy}}"><image wx:if="{{!busy}}" src="/assets/chat.png"/>微信一键登录</button>
+  <view class="consent">
+    <view class="agree" bindtap="toggle"><view class="circle {{agreed?'checked':''}}">{{agreed?'✓':''}}</view>我已阅读并同意</view>
+    <text bindtap="terms" data-type="terms">《用户协议》</text>和<text bindtap="terms" data-type="privacy">《隐私政策》</text>
+  </view>
+</view>

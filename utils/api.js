@@ -1,17 +1,27 @@
 const { baseURL } = require('../config')
-const token = () => wx.getStorageSync('lcToken')
-const local = () => wx.getStorageSync('lifeChecklist') || []
+const { token, requireLogin } = require('./auth')
+const local = () => {
+  const rows = wx.getStorageSync('lifeChecklist')
+  return token() && Array.isArray(rows) ? rows : []
+}
 const notify = err => wx.showToast({ title: err.message || '请求失败，请重试', icon: 'none' })
 
 function request(path, method = 'GET', data) {
   const auth = token()
   return new Promise((resolve, reject) => {
+    if (!auth && path !== '/login') {
+      requireLogin()
+      return reject(new Error('请先登录'))
+    }
     wx.request({
       url: baseURL + path, method, data, timeout: 12000,
       header: { Authorization: auth ? 'Bearer ' + auth : '' },
       success(res) {
         if (auth !== token()) return reject(new Error('登录状态已变化'))
-        if (res.statusCode === 401) wx.removeStorageSync('lcToken')
+        if (res.statusCode === 401 && auth) {
+          wx.removeStorageSync('lcToken')
+          requireLogin()
+        }
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(res.data)
         reject(new Error((res.data && res.data.error) || '服务暂不可用'))
       },
@@ -30,37 +40,9 @@ async function login() {
   return result.profile
 }
 
-async function add(item) {
-  if (token()) return request('/wishes', 'POST', item)
-  const rows = local()
-  const id = Math.max(wx.getStorageSync('nextId') || 1, ...rows.map(w => w.id + 1))
-  rows.push({ ...item, id, status: 0, createTime: Date.now() })
-  wx.setStorageSync('lifeChecklist', rows)
-  wx.setStorageSync('nextId', id + 1)
-}
-
-async function detail(id) {
-  if (token()) return request('/wishes/' + id)
-  const row = local().find(w => w.id === id)
-  if (!row) throw new Error('愿望不存在')
-  return row
-}
-
-async function change(id, fields) {
-  if (token()) return request('/wishes/' + id, fields ? 'PUT' : 'DELETE', fields)
-  const rows = local()
-  const i = rows.findIndex(w => w.id === id)
-  if (i < 0) throw new Error('愿望不存在')
-  if (!fields) rows.splice(i, 1)
-  else if (fields.status !== undefined) {
-    rows[i].status = fields.status
-    rows[i].completeTime = fields.status ? Date.now() : 0
-  } else {
-    const { title, description, priority } = fields
-    Object.assign(rows[i], { title, description, priority })
-  }
-  wx.setStorageSync('lifeChecklist', rows)
-}
+const add = item => request('/wishes', 'POST', item)
+const detail = id => request('/wishes/' + id)
+const change = (id, fields) => request('/wishes/' + id, fields ? 'PUT' : 'DELETE', fields)
 
 async function migrate() {
   const auth = token()

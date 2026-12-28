@@ -10,29 +10,57 @@ test('calendar age, leap year, and capped progress', () => {
   assert.equal(progress('', 80), null)
 })
 
-test('guest storage, migration retry and session expiry', async () => {
-  const db = {}
+global.getApp = () => ({ globalData: { top: 52, bar: 32 } })
+global.getCurrentPages = () => [{ route: 'pages/add/add', options: { id: '8' } }]
+
+test('protected pages redirect to login and return to original route after consent', async () => {
+  let token = '', url, page, requests = 0
+  global.Page = p => { page = p; page.setData = data => Object.assign(p.data, data) }
+  global.wx = {
+    getStorageSync: () => token,
+    setStorageSync: (k, v) => { token = v },
+    reLaunch: r => { url = r.url; if (r.complete) r.complete() },
+    showToast() {},
+    login: r => r.success({ code: 'test' }),
+    request: r => {
+      requests++
+      assert.ok(r.url.endsWith('/login'))
+      r.success({ statusCode: 200, data: { token: 'session' } })
+    }
+  }
+  for (const name of ['index','square','me','add']) {
+    const path = '../pages/' + name + '/' + name
+    require(path)
+    global.getCurrentPages = () => [{ route: 'pages/' + name + '/' + name, options: { id: '8' } }]
+    if (page.onLoad) page.onLoad({ id: '8' })
+    await page.onShow()
+    assert.equal(decodeURIComponent(url), '/pages/login/login?next=/pages/' + name + '/' + name + (name === 'add' ? '?id=8' : ''))
+    delete require.cache[require.resolve(path)]
+  }
+  require('../pages/login/login')
+  page.onLoad({ next: url.split('next=')[1] })
+  await page.login()
+  assert.equal(requests, 0)
+  page.toggle()
+  await page.login()
+  assert.equal(url, '/pages/add/add?id=8')
+  assert.equal(requests, 1)
+})
+
+test('guest access is blocked, old data migrates only after login and 401 clears session', async () => {
+  const db = { lifeChecklist: [{ id: 9, createTime: 100, title: '旅行', description: '海边', priority: 1 }] }
+  let url
   global.wx = {
     getStorageSync: k => structuredClone(db[k] || ''),
     setStorageSync: (k, v) => { db[k] = structuredClone(v) },
-    removeStorageSync: k => { delete db[k] }
+    removeStorageSync: k => { delete db[k] },
+    reLaunch: r => { url = r.url; r.complete() }
   }
-  let app
-  global.App = obj => { app = obj }
-  require('../app')
-  app.onLaunch()
-  assert.equal(api.local().length, 8)
-  db.lifeChecklist = []
-  app.onLaunch()
   assert.equal(api.local().length, 0)
-  await api.add({ title: '旅行', description: '海边', priority: 1 })
-  await api.change(9, { status: 1 })
-  assert.equal(api.local()[0].status, 1)
-  const before = await api.detail(9)
-  const edit = { title: '看海', description: '看日落', priority: 0 }
-  await api.change(9, edit)
-  assert.deepEqual(await api.detail(9), { ...before, ...edit })
-  await assert.rejects(api.detail(999))
+  await assert.rejects(api.add({ title: 'test' }))
+  await assert.rejects(api.change(9))
+  await assert.rejects(api.detail(9))
+  assert.equal(db.lifeChecklist.length, 1)
   db.lcToken = 'session'
   let body
   wx.request = req => { body = req.data; req.fail() }
@@ -48,6 +76,7 @@ test('guest storage, migration retry and session expiry', async () => {
   wx.request = req => req.success({ statusCode: 401 })
   await assert.rejects(api.request('/me'))
   assert.equal(api.token(), '')
+  assert.ok(url.startsWith('/pages/login/login?next='))
 })
 
 test('edit form loads, resets, confirms publication and submits only editable fields', async () => {
@@ -59,7 +88,7 @@ test('edit form loads, resets, confirms publication and submits only editable fi
     getStorageSync: () => auth,
     setNavigationBarTitle() {},
     showToast() {},
-    navigateBack: r => r.success(),
+    switchTab() {},
     showModal: r => r.success({ confirm }),
     request(r) {
       assert.ok(r.url.endsWith('/wishes/8'))
@@ -70,7 +99,8 @@ test('edit form loads, resets, confirms publication and submits only editable fi
   }
   require('../pages/add/add')
   page.setData = patch => Object.assign(page.data, patch)
-  await page.onLoad({ id: '8' })
+  page.onLoad({ id: '8' })
+  await page.onShow()
   assert.equal(page.data.title, '原始')
   page.setData({ title: '修改' })
   page.onReset()

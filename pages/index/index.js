@@ -1,101 +1,41 @@
 const api = require('../../utils/api')
-// pages/index/index.js
+const auth = require('../../utils/auth')
 Page({
-  data: {
-    checklist: [],
-    filterStatus: -1, // -1-全部，0-未完成，1-已完成
-    empty: false,
-    totalCount: 0,
-    completedCount: 0,
-    pendingCount: 0
-  },
-
-  onShow() {
-    this.loadChecklist()
-  },
-
+  data: { checklist: [], labels: ['低','中','高'], filters: ['全部','未完成','已完成'], filterStatus: -1 },
+  onShow() { return this.loadChecklist() },
   async onPullDownRefresh() {
     await this.loadChecklist()
     wx.stopPullDownRefresh()
   },
-
   async loadChecklist() {
-    const version = this.version = (this.version || 0) + 1
-    const auth = api.token()
-    this.setData({ cloud: !!auth, loading: true, failed: false, checklist: [], empty: false,
-      totalCount: 0, completedCount: 0, pendingCount: 0 })
-    this.rows = []
+    if (!auth.enter(this)) return
+    const seq = this.seq = (this.seq || 0) + 1
+    this.setData({ failed: false })
+    this.auth = api.token()
     try {
-      const rows = auth ? await api.request('/wishes') : api.local()
-      if (version !== this.version) return
-      this.auth = auth
-      this.rows = rows
+      const rows = await api.request('/wishes')
+      if (seq !== this.seq) return
+      this.rows = rows.sort((a,b) => a.status - b.status || b.priority - a.priority || b.createTime - a.createTime)
       const completedCount = rows.filter(w => w.status === 1).length
-      this.setData({ totalCount: rows.length, completedCount, pendingCount: rows.length - completedCount })
+      this.setData({ ready: true, totalCount: rows.length, completedCount, pendingCount: rows.length - completedCount })
       this.showRows()
     } catch (err) {
-      if (version !== this.version) return
+      if (seq === this.seq) this.setData({ failed: true, ready: false })
       api.notify(err)
-      this.setData({ failed: true })
-    } finally {
-      if (version === this.version) this.setData({ loading: false })
     }
   },
-
   showRows() {
-    const checklist = this.filterChecklist(this.rows, this.data.filterStatus)
-      .map(w => ({ ...w, createTimeStr: this.formatTime(w.createTime) }))
-    this.setData({ checklist, empty: !checklist.length })
+    const status = this.data.filterStatus
+    this.setData({ checklist: this.rows.filter(w => status === -1 || w.status === status) })
   },
-
-  formatTime(timestamp) {
-    const date = new Date(timestamp)
-    const now = new Date()
-    const diff = now - date
-    
-    const minute = 60 * 1000
-    const hour = 60 * minute
-    const day = 24 * hour
-    const month = 30 * day
-    const year = 365 * day
-    
-    if (diff < minute) {
-      return '刚刚'
-    } else if (diff < hour) {
-      return Math.floor(diff / minute) + '分钟前'
-    } else if (diff < day) {
-      return Math.floor(diff / hour) + '小时前'
-    } else if (diff < month) {
-      return Math.floor(diff / day) + '天前'
-    } else if (diff < year) {
-      return Math.floor(diff / month) + '个月前'
-    } else {
-      return Math.floor(diff / year) + '年前'
-    }
+  menu(e) {
+    const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
+    if (!row) return
+    wx.showActionSheet({
+      itemList: ['编辑愿望', row.public ? '撤回公开' : '公开到愿望广场', '删除愿望'],
+      success: r => [this.editItem,this.togglePublic,this.deleteItem][r.tapIndex].call(this,e)
+    })
   },
-
-  filterChecklist(list, status) {
-    if (status === -1) {
-      return list.sort((a, b) => {
-        // 按优先级和创建时间排序
-        if (a.status !== b.status) {
-          return a.status - b.status // 未完成的在前
-        }
-        if (a.priority !== b.priority) {
-          return b.priority - a.priority // 优先级高的在前
-        }
-        return b.createTime - a.createTime // 新的在前
-      })
-    }
-    return list.filter(item => item.status === status)
-      .sort((a, b) => {
-        if (a.priority !== b.priority) {
-          return b.priority - a.priority
-        }
-        return b.createTime - a.createTime
-      })
-  },
-
   onFilterChange(e) {
     this.setData({ filterStatus: Number(e.currentTarget.dataset.status) })
     this.showRows()
@@ -137,7 +77,6 @@ Page({
       success: r => { if (r.confirm) this.update(id) } })
   },
 
-  goMe() { wx.switchTab({ url: '/pages/me/me' }) },
 
   editItem(e) {
     if (this.busy) return
@@ -158,4 +97,3 @@ Page({
     }
   }
 })
-

@@ -1,106 +1,37 @@
-<!--pages/index/index.wxml-->
-<view class="container">
-  <!-- 头部统计 -->
-  <view class="header-stats">
-    <view class="stat-item">
-      <view class="stat-number">{{totalCount}}</view>
-      <view class="stat-label">总愿望</view>
+<view class="screen">
+  <view style="height:{{top + bar}}px"></view>
+  <view class="title">人生清单</view>
+  <view wx:if="{{failed}}" class="hint" bindtap="loadChecklist">加载失败，点此重试</view>
+  <view wx:elif="{{!ready}}" class="hint">正在读取清单…</view>
+  <block wx:else>
+    <view class="card row summary">
+      <view><text>{{totalCount}}</text>总愿望</view>
+      <view><text>{{completedCount}}</text>已完成</view>
+      <view><text>{{pendingCount}}</text>未完成</view>
     </view>
-    <view class="stat-item">
-      <view class="stat-number completed">{{completedCount}}</view>
-      <view class="stat-label">已完成</view>
+    <view class="segment">
+      <view wx:for="{{filters}}" wx:key="*this" data-status="{{index - 1}}" bindtap="onFilterChange" class="center {{filterStatus == index - 1 ? 'selected' : ''}}">{{item}}</view>
     </view>
-    <view class="stat-item">
-      <view class="stat-number pending">{{pendingCount}}</view>
-      <view class="stat-label">未完成</view>
-    </view>
-  </view>
-
-  <view class="sync-line" bindtap="goMe">{{cloud ? '云端清单 · 个人中心' : '仅保存在本机 · 去登录同步'}} ›</view>
-  <view class="sync-line" wx:if="{{loading}}">正在加载…</view>
-  <view class="sync-line" wx:if="{{failed}}" bindtap="loadChecklist">加载失败，点击重试</view>
-  <view class="filter-tabs">
-    <view 
-      class="filter-tab {{filterStatus == -1 ? 'active' : ''}}"
-      data-status="-1"
-      bindtap="onFilterChange"
-    >
-      全部
-    </view>
-    <view 
-      class="filter-tab {{filterStatus == 0 ? 'active' : ''}}"
-      data-status="0"
-      bindtap="onFilterChange"
-    >
-      未完成
-    </view>
-    <view 
-      class="filter-tab {{filterStatus == 1 ? 'active' : ''}}"
-      data-status="1"
-      bindtap="onFilterChange"
-    >
-      已完成
-    </view>
-  </view>
-
-  <!-- 清单列表 -->
-  <view class="checklist-container">
-    <block wx:for="{{checklist}}" wx:key="id">
-      <view class="checklist-item {{item.status == 1 ? 'completed' : ''}}">
-        <view class="item-content">
-          <view class="item-header">
-            <view class="item-title">{{item.title}}</view>
-            <view class="priority-badge priority-{{item.priority}}">
-              <text wx:if="{{item.priority == 0}}">低</text>
-              <text wx:elif="{{item.priority == 1}}">中</text>
-              <text wx:else>高</text>
-            </view>
-          </view>
-          <view class="item-description">{{item.description}}</view>
-          <view wx:if="{{cloud}}" class="visibility" bindtap="togglePublic" data-id="{{item.id}}">{{item.public ? '已公开 · 撤回' : '仅自己可见 · 公开到广场'}}</view>
-          <view class="item-footer">
-            <view class="item-time">{{item.createTimeStr}}</view>
-            <view class="item-actions">
-              <view class="action-btn btn-edit" data-id="{{item.id}}" bindtap="editItem">编辑</view>
-              <view 
-                class="action-btn {{item.status == 1 ? 'btn-completed' : 'btn-complete'}}"
-                data-id="{{item.id}}"
-                bindtap="toggleStatus"
-              >
-                <text wx:if="{{item.status == 1}}">✓ 已完成</text>
-                <text wx:else>标记完成</text>
-              </view>
-              <view 
-                class="action-btn btn-delete"
-                data-id="{{item.id}}"
-                bindtap="deleteItem"
-              >
-                删除
-              </view>
-            </view>
-          </view>
+    <view class="card row wish" wx:for="{{checklist}}" wx:key="id">
+      <view class="check tap" bindtap="toggleStatus" data-id="{{item.id}}" aria-label="切换完成状态">
+        <view class="circle {{item.status ? 'checked':''}}">{{item.status?'✓':''}}</view>
+      </view>
+      <view class="grow tap" data-id="{{item.id}}" bindtap="editItem">
+        <view class="{{item.status?'done':''}}">
+          <view class="bold clamp">{{item.title}}</view>
+          <view class="desc clamp">{{item.description}}</view>
         </view>
-        <view 
-          class="status-checkbox {{item.status == 1 ? 'checked' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="toggleStatus"
-        >
-          <text wx:if="{{item.status == 1}}">✓</text>
+        <view class="row meta">
+          <image class="icon" src="/assets/flag{{item.priority}}.png"/>{{labels[item.priority]}}优先级
+          <view class="divider"/>
+          <image class="icon" src="/assets/{{item.public?'globe':'lock'}}.png"/>{{item.public?'已公开':'仅自己可见'}}
         </view>
       </view>
-    </block>
-
-    <!-- 空状态 -->
-    <view class="empty-state" wx:if="{{empty && !loading && !failed}}">
-      <view class="empty-icon">📝</view>
-      <view class="empty-text">还没有愿望哦~</view>
-      <view class="empty-hint">点击右下角 + 开始记录</view>
+      <view class="more tap" bindtap="menu" data-id="{{item.id}}" aria-label="愿望操作">•••</view>
     </view>
-  </view>
-
-  <!-- 浮动添加按钮 -->
-  <view class="fab" bindtap="goToAdd">
-    <text class="fab-icon">+</text>
-  </view>
+    <view class="empty muted" wx:if="{{!checklist.length}}">
+      <image src="/assets/plane.png"/><view>{{totalCount ? '这个分组暂时没有愿望' : '点右下角的 +，写下第一个愿望'}}</view>
+    </view>
+    <view class="fab center tap" bindtap="goToAdd" aria-label="添加愿望"><view></view></view>
+  </block>
 </view>
-

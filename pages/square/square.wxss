@@ -1,1 +1,10 @@
-.panel .caption { white-space:pre-wrap; }
+.screen { background:linear-gradient(#fafaff,#eeedff 380rpx,#f2f2f7 560rpx); }
+.title { margin-bottom:8rpx; }
+.sub { margin-left:6rpx; color:#656570; }
+.landscape { display:block; width:750rpx; margin:-12rpx -30rpx 35rpx; }
+.inspiration { padding:32rpx 24rpx; }
+.badge { width:102rpx; height:102rpx; border-radius:50%; margin-right:26rpx; background:#eeebff; }
+.badge image { width:56rpx; height:56rpx; }
+.tent { background:#fff0e2; }
+.book { background:#e3efff; }
+.leaf { background:#e2f9ed; }

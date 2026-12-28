@@ -1,0 +1,12 @@
+.login { min-height:100vh; padding:100rpx 46rpx calc(64rpx + env(safe-area-inset-bottom)); display:flex; flex-direction:column; text-align:center; background:radial-gradient(ellipse at 30% 21%,#e9e8ff,transparent 53%),linear-gradient(#f8f8ff,#fff 72%); }
+.brand { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-bottom:60rpx }
+.plane { width:615rpx; max-width:100%; }
+.name { font-size:86rpx; font-weight:800; margin:26rpx 0 14rpx; }
+.slogan { font-size:34rpx; color:#686977; }
+.login .wechat { background:#08b655; font-size:34rpx; height:110rpx; }
+.wechat image { width:58rpx;height:58rpx;margin-right:14rpx; }
+.consent,.agree { display:flex; align-items:center; justify-content:center; }
+.consent { flex-wrap:wrap; margin-top:40rpx; font-size:24rpx; color:#626272; }
+.agree { padding:20rpx 0; }
+.agree .circle { width:32rpx; height:32rpx; margin-right:10rpx; font-size:22rpx; }
+.consent text { color:#4846ce; padding:16rpx 0; }

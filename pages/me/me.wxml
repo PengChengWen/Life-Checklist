@@ -1,31 +1,35 @@
-<view class="sheet">
-  <view class="panel hero">
-    <view class="heading">{{cloud ? '微信已登录' : '我的人生清单'}}</view>
-    <view class="caption">{{cloud ? '愿望与人生进度保存在云端' : '当前数据仅保存在本机。登录后可跨设备同步。'}}</view>
-    <button wx:if="{{!cloud}}" disabled="{{busy}}" bindtap="login">微信登录</button>
-    <button wx:else disabled="{{busy}}" bindtap="logout">退出登录</button>
-  </view>
-  <view wx:if="{{failed}}" class="panel caption" bindtap="onShow">{{busy ? '正在读取…' : '加载失败，点击重试'}}</view>
+<view class="screen">
+  <view style="height:{{top + bar}}px"></view>
+  <view class="title">个人中心</view>
+  <view wx:if="{{failed}}" class="hint" bindtap="refresh">同步失败，点击重试</view>
+  <view wx:elif="{{!ready}}" class="hint">正在同步…</view>
   <block wx:else>
-    <view class="panel" wx:if="{{cloud && count}}">
-      <view class="heading">本机还有 {{count}} 条愿望</view>
-      <view class="caption">你可以将它们移入云端，或退出登录后继续在本机使用。</view>
-      <button disabled="{{busy}}" bindtap="migrate">移入云端</button>
+    <view class="card progress">
+      <view class="bold">人生进度</view>
+      <view class="percent">{{stats ? stats.percent + '%' : '—'}}</view>
+      <view class="track"><view style="width:{{stats ? stats.percent : 0}}%"></view></view>
+      <view class="row metrics" wx:if="{{stats}}">
+        <view class="grow"><view class="bold">{{stats.age}} 周岁</view>当前年龄</view>
+        <view class="grow"><view class="bold">{{stats.days}} 天</view>已度过</view>
+      </view>
+      <view class="muted" wx:else>设置出生日期，看看已经度过了多少天</view>
     </view>
-    <view class="panel">
-      <view class="heading">人生进度</view>
-      <block wx:if="{{stats}}">
-        <view class="metrics"><text>{{stats.age}} 周岁</text><text>{{stats.days}} 天</text></view>
-        <view class="track"><view class="fill" style="width:{{stats.percent}}%"></view></view>
-        <view class="caption">已度过目标年限的 {{stats.percent}}%</view>
-      </block>
-      <view wx:else class="caption">选择出生日期，看看你已经度过多少天。</view>
-      <picker disabled="{{busy}}" mode="date" start="1900-01-01" end="{{today}}" value="{{birthday || today}}" bindchange="birthday">
-        <view class="field">出生日期 <text>{{birthday || '请选择'}} ›</text></view>
+    <view class="card settings">
+      <picker disabled="{{busy}}" mode="date" start="1900-01-01" end="{{today}}" value="{{birthday || '2000-01-01'}}" bindchange="birthday">
+        <view class="row field">
+          <image class="date" src="/assets/date.png"/><view class="grow">出生日期</view>
+          <text>{{birthdayText || '请选择'}}</text><view class="arrow"/>
+        </view>
       </picker>
-      <view class="field">目标年龄（岁）<input disabled="{{busy}}" type="number" maxlength="3" value="{{years}}" bindinput="years"/></view>
-      <view class="caption">目标年龄由你设定，仅用于计算进度。生日不会展示在广场。</view>
-      <button disabled="{{busy}}" bindtap="save">{{cloud ? '保存到云端' : '保存到本机'}}</button>
+      <picker disabled="{{busy}}" mode="selector" range="{{ages}}" value="{{years-1}}" bindchange="years">
+        <view class="row field border"><image class="target" src="/assets/target.png"/><view class="grow">目标年龄</view><text>{{years}} 岁</text><view class="arrow"/></view>
+      </picker>
     </view>
+    <view class="card settings">
+      <view class="row field tap" bindtap="refresh"><image class="cloud" src="/assets/cloud.png"/><view class="grow">云端同步</view><text>{{busy?'同步中…':'已同步'}}</text><view class="arrow"/></view>
+      <view class="row field tap border" wx:if="{{count}}" bindtap="migrate"><view class="grow">迁移旧版清单</view><text>{{count}} 条</text><view class="arrow"/></view>
+    </view>
+    <view class="center muted clear tap" wx:if="{{birthday}}" bindtap="clearBirthday">清除出生日期</view>
   </block>
+  <view class="card center logout tap" bindtap="logout">退出登录</view>
 </view>

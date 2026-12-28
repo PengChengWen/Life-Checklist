@@ -1,17 +1,18 @@
-<view class="sheet">
-  <view class="panel hero">
-    <view class="heading">看看大家想做什么</view>
-    <view class="caption">这里展示其他人主动公开的愿望。你也可以在清单中选择公开。</view>
-    <button wx:if="{{!cloud}}" bindtap="goMe">去个人中心登录</button>
-  </view>
-  <block wx:if="{{cloud}}">
-    <view class="panel" wx:for="{{rows}}" wx:key="id">
-      <view class="heading">{{item.title}}</view>
-      <view class="caption">{{item.description}}</view>
+<view class="screen">
+  <view style="height:{{top + bar}}px"></view>
+  <view class="title">愿望广场</view>
+  <view class="sub">从别人的愿望中寻找灵感</view>
+  <image class="landscape" src="/assets/mountains.png" mode="widthFix"/>
+  <view wx:for="{{rows}}" wx:key="id" class="row card inspiration">
+    <view class="badge center {{item.icon}}"><image src="/assets/{{item.icon}}.png"/></view>
+    <view class="grow tap" bindtap="read" data-index="{{index}}">
+      <view class="bold clamp">{{item.title}}</view>
+      <view class="desc {{expanded == item.id?'':'clamp'}}">{{item.description}}</view>
     </view>
-    <view class="caption" wx:if="{{busy}}">正在加载…</view>
-    <view class="panel" wx:elif="{{failed}}" bindtap="retry">加载失败，点击重试</view>
-    <view class="panel caption" wx:elif="{{!rows.length}}">暂时没有其他人公开的愿望。</view>
-    <view class="caption" wx:elif="{{!more}}">已经看到最后一条了</view>
-  </block>
+    <view class="tap more" bindtap="actions" data-index="{{index}}" aria-label="更多操作">•••</view>
+  </view>
+  <view class="hint" wx:if="{{busy}}">正在加载…</view>
+  <view class="hint" wx:elif="{{failed}}" bindtap="retry">加载失败，点击重试</view>
+  <view class="hint" wx:elif="{{ready && !rows.length}}">暂时没有其他人公开的愿望</view>
+  <view class="hint" wx:elif="{{ready && !more}}">已看完所有愿望</view>
 </view>

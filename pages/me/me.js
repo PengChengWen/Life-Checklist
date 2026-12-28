@@ -1,50 +1,59 @@
 const api = require('../../utils/api')
+const auth = require('../../utils/auth')
 const { dateText, progress } = require('../../utils/life')
-const guest = () => wx.getStorageSync('lcLife') || { birthday: '', years: 80 }
 
 Page({
-  data: { today: '', birthday: '', years: 80, busy: false },
-  showProfile(profile) {
+  data: { busy: false, ages: Array.from({ length: 150 }, (_, i) => (i + 1) + ' 岁') },
+  showProfile({ birthday, years }) {
     const today = dateText()
-    this.setData({ today, cloud: !!api.token(), count: api.local().length,
-      birthday: profile.birthday, years: profile.years,
-      stats: progress(profile.birthday, profile.years, today) })
+    const stats = progress(birthday, years, today)
+    if (stats) {
+      stats.percent = Number(stats.percent)
+      stats.days = String(stats.days).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    }
+    const [y,m,d] = birthday.split('-')
+    this.setData({ today, stats, years, birthday, ready: true, failed: false,
+      birthdayText: birthday ? y + '年' + Number(m) + '月' + Number(d) + '日' : '' })
   },
   async run(task) {
-    if (this.data.busy) return
+    if (!auth.enter(this) || this.data.busy) return
     this.setData({ busy: true })
-    try { await task() } catch (err) {
-      if (!api.token()) this.showProfile(guest())
+    try { await task() }
+    catch (err) {
+      this.setData({ failed: true })
       api.notify(err)
     } finally { this.setData({ busy: false, count: api.local().length }) }
   },
-  onShow() {
-    this.run(async () => {
-      this.setData({ failed: true, cloud: !!api.token() })
-      this.showProfile(api.token() ? await api.request('/me') : guest())
+  onShow() { return this.refresh() },
+  refresh() {
+    return this.run(async () => {
       this.setData({ failed: false })
-    })
-  },
-  login() {
-    this.run(async () => {
-      this.showProfile(await api.login())
-      this.setData({ failed: false })
-      wx.showToast({ title: '登录成功' })
+      this.showProfile(await api.request('/me'))
     })
   },
   logout() {
-    this.run(async () => {
-      try { await api.request('/session', 'DELETE') }
-      finally {
-        wx.removeStorageSync('lcToken')
-        this.showProfile(guest())
-        this.setData({ failed: false })
+    if (this.data.busy) return
+    wx.showModal({
+      title: '退出登录？', content: '云端数据会保留，下次登录后可继续使用。',
+      confirmText: '退出', confirmColor: '#ed3530',
+      success: async r => {
+        if (!r.confirm) return
+        this.setData({ busy: true })
+        try { await api.request('/session', 'DELETE') }
+        catch (err) { if (api.token()) api.notify(new Error('网络异常，仅退出当前设备')) }
+        finally {
+          if (api.token()) {
+            wx.removeStorageSync('lcToken')
+            auth.requireLogin(auth.home)
+          }
+        }
       }
     })
   },
   migrate() {
-    wx.showModal({ title: '移入当前微信账号？',
-      content: '本机的 ' + this.data.count + ' 条愿望（含示例）会加入云端，仅自己可见。成功后会从本机游客清单移除。',
+    wx.showModal({
+      title: '移入当前微信账号？',
+      content: '本机的 ' + this.data.count + ' 条旧版愿望会移入云端，仅自己可见。成功后会从本机移除。',
       confirmText: '确认移入',
       success: r => {
         if (r.confirm) this.run(async () => {
@@ -54,17 +63,16 @@ Page({
       }
     })
   },
-  birthday(e) { this.setData({ birthday: e.detail.value }) },
-  years(e) { this.setData({ years: e.detail.value }) },
-  save() {
-    this.run(async () => {
-      const { birthday, years, cloud } = this.data
-      if (!birthday || !Number.isInteger(+years) || +years < 1 || +years > 150)
-        throw new Error('请选择生日并填写 1 至 150 岁')
-      const p = { birthday, years: +years }
-      if (cloud) await api.request('/me', 'PUT', p)
-      else wx.setStorageSync('lcLife', p)
-      this.showProfile(p)
+  clearBirthday() {
+    wx.showModal({ title: '清除出生日期？', content: '人生进度将暂停显示。',
+      success: r => { if (r.confirm) this.save({ birthday: '' }) } })
+  },
+  birthday(e) { this.save({ birthday: e.detail.value }) },
+  years(e) { this.save({ years: Number(e.detail.value) + 1 }) },
+  save(patch) {
+    return this.run(async () => {
+      const { birthday, years } = this.data
+      this.showProfile(await api.request('/me', 'PUT', { birthday, years, ...patch }))
       wx.showToast({ title: '已保存' })
     })
   }
