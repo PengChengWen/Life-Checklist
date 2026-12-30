@@ -4,6 +4,7 @@ const templates = require('./templates')
 const batchSize = 8
 
 Page({
+  onShareAppMessage: require('../../utils/share'),
   data: {
     categories: ['全部', ...new Set(templates.map(t => t.category))],
     category: '全部', rows: [], ready: false

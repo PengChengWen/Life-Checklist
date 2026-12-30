@@ -36,5 +36,6 @@
     </view>
     <view class="center muted clear tap" wx:if="{{birthday}}" bindtap="clearBirthday">清除出生日期</view>
   </block>
+  <button class="card center share" open-type="share">分享小程序给好友</button>
   <view wx:if="{{!guest}}" class="card center logout tap" bindtap="logout">退出登录</view>
 </view>

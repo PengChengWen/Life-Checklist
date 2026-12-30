@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const auth = require('../../utils/auth')
 Page({
+  onShareAppMessage: require('../../utils/share'),
   data: { checklist: [], labels: ['低','中','高'], filters: ['全部','未完成','已完成'], filterStatus: -1 },
   onShow() { return this.loadChecklist() },
   async onPullDownRefresh() {
@@ -76,12 +77,5 @@ Page({
     wx.navigateTo({
       url: '/pages/add/add'
     })
-  },
-
-  onShareAppMessage() {
-    return {
-      title: '人生清单 - 记录你这一生想要去做的事情',
-      path: '/pages/index/index'
-    }
   }
 })

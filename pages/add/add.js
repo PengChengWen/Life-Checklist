@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const auth = require('../../utils/auth')
 Page({
+  onShareAppMessage: require('../../utils/share'),
   data: {
     editing: false, saving: false,
     title: '', description: '', priority: 1, labels: ['低','中','高']

@@ -16,4 +16,5 @@
 .field text { font-size:28rpx; font-weight:400; color:#686875; }
 .arrow { border-top:4rpx solid #9999a4; border-right:4rpx solid #9999a4; width:18rpx; height:18rpx; transform:rotate(45deg); margin-left:15rpx; }
 .clear { padding:12rpx; }
+.share { width:100%; color:var(--accent); font-size:32rpx; font-weight:600; line-height:1.45; padding:30rpx; }
 .logout { color:#ed3530; font-size:32rpx; font-weight:600; margin-top:46rpx; padding:30rpx; }

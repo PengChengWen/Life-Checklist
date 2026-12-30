@@ -2,6 +2,7 @@ const api = require('../../utils/api')
 const auth = require('../../utils/auth')
 
 Page({
+  onShareAppMessage: require('../../utils/share'),
   data: { agreed: false, busy: false },
   onLoad() {
     if (auth.token()) auth.back()

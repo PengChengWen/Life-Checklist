@@ -3,6 +3,7 @@ const auth = require('../../utils/auth')
 const { dateText, progress } = require('../../utils/life')
 
 Page({
+  onShareAppMessage: require('../../utils/share'),
   data: { busy: false, ages: Array.from({ length: 150 }, (_, i) => (i + 1) + ' 岁') },
   showProfile({ birthday, years }) {
     const today = dateText()
