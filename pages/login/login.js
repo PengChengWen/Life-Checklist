@@ -3,12 +3,12 @@ const auth = require('../../utils/auth')
 
 Page({
   data: { agreed: false, busy: false },
-  onLoad(options) {
-    try { this.next = auth.destination(decodeURIComponent(options.next || '')) }
-    catch (_) { this.next = auth.home }
-    if (auth.token()) this.resume()
+  onLoad() {
+    if (auth.token()) auth.back()
   },
-  resume() { wx.reLaunch({ url: this.next }) },
+  cancel() {
+    if (!this.data.busy) auth.back()
+  },
   toggle() { this.setData({ agreed: !this.data.agreed }) },
   terms(e) {
     const privacy = e.currentTarget.dataset.type === 'privacy'
@@ -26,7 +26,7 @@ Page({
     this.setData({ busy: true })
     try {
       await api.login()
-      this.resume()
+      wx.reLaunch({ url: '/pages/me/me' })
     } catch (err) { api.notify(err) }
     finally { this.setData({ busy: false }) }
   }

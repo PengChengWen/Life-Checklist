@@ -13,3 +13,4 @@
 .fab { width:104rpx; height:104rpx; border-radius:50%; background:linear-gradient(135deg,#716afa,#5043e4); box-shadow:0 10rpx 24rpx #534bdd42; position:fixed; right:35rpx; bottom:40rpx; }
 .fab view,.fab view::after { width:48rpx; height:5rpx; background:white; border-radius:4rpx; }
 .fab view::after { content:''; display:block; transform:rotate(90deg); }
+.guest-note { margin-bottom:22rpx; }

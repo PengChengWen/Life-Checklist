@@ -1,7 +1,12 @@
 <view class="screen">
   <view style="height:{{top + bar}}px"></view>
   <view class="title">个人中心</view>
-  <view wx:if="{{failed}}" class="hint" bindtap="refresh">同步失败，点击重试</view>
+  <view wx:if="{{guest}}" class="card progress">
+    <view class="bold">游客模式</view>
+    <view class="desc">愿望仅保存在本机。登录后可使用云端清单和人生进度，也可自行选择移入本机愿望。</view>
+    <button class="primary settings" bindtap="login">去登录</button>
+  </view>
+  <view wx:elif="{{failed}}" class="hint" bindtap="refresh">同步失败，点击重试</view>
   <view wx:elif="{{!ready}}" class="hint">正在同步…</view>
   <block wx:else>
     <view class="card progress">
@@ -27,9 +32,9 @@
     </view>
     <view class="card settings">
       <view class="row field tap" bindtap="refresh"><image class="cloud" src="/assets/cloud.png"/><view class="grow">云端同步</view><text>{{busy?'同步中…':'已同步'}}</text><view class="arrow"/></view>
-      <view class="row field tap border" wx:if="{{count}}" bindtap="migrate"><view class="grow">迁移旧版清单</view><text>{{count}} 条</text><view class="arrow"/></view>
+      <view class="row field tap border" wx:if="{{count}}" bindtap="migrate"><view class="grow">移入本机愿望</view><text>{{count}} 条</text><view class="arrow"/></view>
     </view>
     <view class="center muted clear tap" wx:if="{{birthday}}" bindtap="clearBirthday">清除出生日期</view>
   </block>
-  <view class="card center logout tap" bindtap="logout">退出登录</view>
+  <view wx:if="{{!guest}}" class="card center logout tap" bindtap="logout">退出登录</view>
 </view>

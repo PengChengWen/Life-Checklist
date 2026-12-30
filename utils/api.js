@@ -1,16 +1,18 @@
 const { baseURL } = require('../config')
-const { token, requireLogin } = require('./auth')
-const local = () => {
-  const rows = wx.getStorageSync('lifeChecklist')
-  return token() && Array.isArray(rows) ? rows : []
+const { token, endSession } = require('./auth')
+const guestKey = 'lcGuestWishes'
+const legacyKey = 'lifeChecklist'
+function stored(key) {
+  const rows = wx.getStorageSync(key)
+  return Array.isArray(rows) ? rows : []
 }
+const local = () => token() ? stored(legacyKey).concat(stored(guestKey)) : []
 const notify = err => wx.showToast({ title: err.message || '请求失败，请重试', icon: 'none' })
 
 function request(path, method = 'GET', data) {
   const auth = token()
   return new Promise((resolve, reject) => {
     if (!auth && path !== '/login') {
-      requireLogin()
       return reject(new Error('请先登录'))
     }
     wx.request({
@@ -19,8 +21,8 @@ function request(path, method = 'GET', data) {
       success(res) {
         if (auth !== token()) return reject(new Error('登录状态已变化'))
         if (res.statusCode === 401 && auth) {
-          wx.removeStorageSync('lcToken')
-          requireLogin()
+          endSession()
+          return reject(new Error('登录已过期，已切换到本机清单'))
         }
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(res.data)
         reject(new Error((res.data && res.data.error) || '服务暂不可用'))
@@ -40,22 +42,61 @@ async function login() {
   return result.profile
 }
 
-const add = item => request('/wishes', 'POST', item)
-const detail = id => request('/wishes/' + id)
-const change = (id, fields) => request('/wishes/' + id, fields ? 'PUT' : 'DELETE', fields)
+async function list() {
+  return token() ? request('/wishes') : stored(guestKey)
+}
+
+async function add(item) {
+  if (token()) return request('/wishes', 'POST', item)
+  const rows = stored(guestKey)
+  const now = Date.now()
+  const id = rows.reduce((next, row) => Math.max(next, row.id + 1), now)
+  const wish = { ...item, id, status: 0, createTime: now, completeTime: 0 }
+  wx.setStorageSync(guestKey, [...rows, wish])
+  return wish
+}
+
+function guestIndex(rows, id) {
+  const index = rows.findIndex(row => row.id === id)
+  if (index < 0) throw new Error('愿望不存在')
+  return index
+}
+
+async function detail(id) {
+  if (token()) return request('/wishes/' + id)
+  const rows = stored(guestKey)
+  return rows[guestIndex(rows, id)]
+}
+
+async function change(id, fields) {
+  if (token()) return request('/wishes/' + id, fields ? 'PUT' : 'DELETE', fields)
+  const rows = stored(guestKey)
+  const index = guestIndex(rows, id)
+  if (fields) {
+    const wish = rows[index]
+    Object.assign(wish, fields)
+    if (fields.status !== undefined) wish.completeTime = fields.status ? Date.now() : 0
+  } else rows.splice(index, 1)
+  wx.setStorageSync(guestKey, rows)
+}
 
 async function migrate() {
   const auth = token()
   if (!auth) throw new Error('请先登录')
-  const rows = local()
+  await importRows(auth, legacyKey, 'local-')
+  await importRows(auth, guestKey, 'guest-')
+}
+
+async function importRows(auth, key, prefix) {
+  const rows = stored(key)
   // Retain each batch key across retries, including lost responses.
   while (rows.length) {
     if (token() !== auth) throw new Error('登录状态已变化')
     const items = rows.slice(0, 100)
-    const source = 'local-' + items[0].createTime + '-' + items[0].id
+    const source = prefix + items[0].createTime + '-' + items[0].id
     await request('/import', 'POST', { source, items })
     rows.splice(0, items.length)
-    wx.setStorageSync('lifeChecklist', rows)
+    wx.setStorageSync(key, rows)
   }
 }
-module.exports = { token, local, request, login, add, detail, change, notify, migrate }
+module.exports = { token, local, request, login, list, add, detail, change, notify, migrate }

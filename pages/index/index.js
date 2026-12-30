@@ -8,12 +8,12 @@ Page({
     wx.stopPullDownRefresh()
   },
   async loadChecklist() {
-    if (!auth.enter(this)) return
+    auth.enter(this)
     const seq = this.seq = (this.seq || 0) + 1
     this.setData({ failed: false })
     this.auth = api.token()
     try {
-      const rows = await api.request('/wishes')
+      const rows = await api.list()
       if (seq !== this.seq) return
       this.rows = rows.sort((a,b) => a.status - b.status || b.priority - a.priority || b.createTime - a.createTime)
       const completedCount = rows.filter(w => w.status === 1).length

@@ -16,7 +16,7 @@
           <image class="icon" src="/assets/flag{{index}}.png"/>{{item}}
         </view>
       </view>
-      <view class="row muted"><image class="icon" src="/assets/lock.png"/>仅自己可见</view>
+      <view class="row muted"><image class="icon" src="/assets/lock.png"/>{{guest ? '仅保存在本机' : '仅自己可见'}}</view>
     </view>
     <button class="primary" loading="{{saving}}" disabled="{{saving || !title || !description}}" bindtap="onSubmit">{{editing?'保存修改':'添加愿望'}}</button>
     <view class="reset center tap" bindtap="onReset">{{editing?'恢复原值':'重置'}}</view>

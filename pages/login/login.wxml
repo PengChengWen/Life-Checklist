@@ -9,4 +9,5 @@
     <view class="agree" bindtap="toggle"><view class="circle {{agreed?'checked':''}}">{{agreed?'✓':''}}</view>我已阅读并同意</view>
     <text bindtap="terms" data-type="terms">《用户协议》</text>和<text bindtap="terms" data-type="privacy">《隐私政策》</text>
   </view>
+  <view class="muted tap" bindtap="cancel">暂不登录，继续体验</view>
 </view>

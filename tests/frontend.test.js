@@ -13,51 +13,89 @@ test('calendar age, leap year, and capped progress', () => {
 global.getApp = () => ({ globalData: { top: 52, bar: 32 } })
 global.getCurrentPages = () => [{ route: 'pages/add/add', options: { id: '8' } }]
 
-test('protected pages redirect to login and return to original route after consent', async () => {
-  let token = '', url, page, requests = 0
+test('guest pages work offline and login requires an explicit choice and consent', async () => {
+  const db = {}
+  let url, page, requests = 0, logins = 0
   global.Page = p => { page = p; page.setData = data => Object.assign(p.data, data) }
   global.wx = {
-    getStorageSync: () => token,
-    setStorageSync: (k, v) => { token = v },
-    reLaunch: r => { url = r.url; if (r.complete) r.complete() },
+    getStorageSync: k => structuredClone(db[k] || ''),
+    setStorageSync: (k, v) => { db[k] = structuredClone(v) },
+    reLaunch: r => { url = r.url },
+    navigateTo: r => { url = r.url },
+    switchTab: r => { url = r.url },
     showToast() {},
-    login: r => r.success({ code: 'test' }),
+    login: r => { logins++; r.success({ code: 'test' }) },
     request: r => {
       requests++
       assert.ok(r.url.endsWith('/login'))
       r.success({ statusCode: 200, data: { token: 'session' } })
     }
   }
-  for (const name of ['index','square','me','add']) {
+  async function open(name) {
     const path = '../pages/' + name + '/' + name
     require(path)
-    global.getCurrentPages = () => [{ route: 'pages/' + name + '/' + name, options: { id: '8' } }]
-    if (page.onLoad) page.onLoad({ id: '8' })
-    await page.onShow()
-    assert.equal(decodeURIComponent(url), '/pages/login/login?next=/pages/' + name + '/' + name + (name === 'add' ? '?id=8' : ''))
     delete require.cache[require.resolve(path)]
+    if (page.onLoad) page.onLoad({})
+    if (page.onShow) await page.onShow()
+    return page
   }
-  require('../pages/login/login')
-  page.onLoad({ next: url.split('next=')[1] })
-  await page.login()
+  const home = await open('index')
+  assert.equal(home.data.totalCount, 0)
+  const square = await open('square')
+  assert.equal(square.data.rows.length, 8)
+  await square.join({ currentTarget: { dataset: { id: square.data.rows[0].id } } })
+  const form = await open('add')
+  assert.ok(form.data.ready)
+  const me = await open('me')
+  assert.ok(me.data.guest)
+  assert.equal(url, undefined)
+  form.setData({ title: '旅行', description: '海边' })
+  await form.onSubmit()
+  await home.onShow()
+  assert.equal(home.data.totalCount, 2)
+  const id = home.data.checklist[0].id
+  await home.update(id, { status: 1 })
+  assert.equal(home.data.completedCount, 1)
+  await api.change(id, { title: '修改' })
+  assert.equal((await api.detail(id)).title, '修改')
+  await home.update(id)
+  assert.equal(home.data.totalCount, 1)
+  me.login()
+  assert.equal(url, '/pages/login/login')
+  const login = await open('login')
+  login.cancel()
+  assert.equal(url, '/pages/index/index')
+  me.login()
+  await login.login()
   assert.equal(requests, 0)
-  page.toggle()
-  await page.login()
-  assert.equal(url, '/pages/add/add?id=8')
+  assert.equal(logins, 0)
+  login.toggle()
+  await login.login()
+  assert.equal(url, '/pages/me/me')
   assert.equal(requests, 1)
+  assert.equal(api.local().length, 1)
+  wx.request = r => {
+    assert.ok(r.url.endsWith('/import'))
+    assert.deepEqual(r.data.items, db.lcGuestWishes)
+    r.success({ statusCode: 204 })
+  }
+  await api.migrate()
+  assert.equal(db.lcGuestWishes.length, 0)
 })
 
-test('guest access is blocked, old data migrates only after login and 401 clears session', async () => {
+test('legacy data stays private until login and 401 returns to guest home', async () => {
   const db = { lifeChecklist: [{ id: 9, createTime: 100, title: '旅行', description: '海边', priority: 1 }] }
   let url
   global.wx = {
     getStorageSync: k => structuredClone(db[k] || ''),
     setStorageSync: (k, v) => { db[k] = structuredClone(v) },
     removeStorageSync: k => { delete db[k] },
-    reLaunch: r => { url = r.url; r.complete() }
+    reLaunch: r => { url = r.url }
   }
   assert.equal(api.local().length, 0)
-  await assert.rejects(api.add({ title: 'test' }))
+  await assert.rejects(api.request('/wishes'))
+  await assert.rejects(api.migrate())
+  assert.deepEqual(await api.list(), [])
   await assert.rejects(api.change(9))
   await assert.rejects(api.detail(9))
   assert.equal(db.lifeChecklist.length, 1)
@@ -76,7 +114,7 @@ test('guest access is blocked, old data migrates only after login and 401 clears
   wx.request = req => req.success({ statusCode: 401 })
   await assert.rejects(api.request('/me'))
   assert.equal(api.token(), '')
-  assert.ok(url.startsWith('/pages/login/login?next='))
+  assert.equal(url, '/pages/index/index')
 })
 
 test('edit form loads, resets, submits only editable fields', async () => {

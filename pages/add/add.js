@@ -13,7 +13,7 @@ Page({
     }
   },
   onShow() {
-    if (!auth.enter(this)) return
+    auth.enter(this)
     if (this.auth !== api.token()) return auth.back()
     return this.loadWish()
   },
@@ -23,9 +23,7 @@ Page({
     this.setData({ loading: true, failed: false })
     try {
       if (this.auth !== api.token()) throw new Error('登录状态已变化，请返回清单')
-      if (!this.data.editing || this.data.ready) {
-        await api.request('/me')
-      } else {
+      if (this.data.editing && !this.data.ready) {
         if (!Number.isSafeInteger(this.id) || this.id < 1) throw new Error('愿望不存在')
         const w = await api.detail(this.id)
         this.original = { title: w.title, description: w.description, priority: w.priority }

@@ -9,6 +9,7 @@
       <view><text>{{completedCount}}</text>已完成</view>
       <view><text>{{pendingCount}}</text>未完成</view>
     </view>
+    <view wx:if="{{guest}}" class="muted center guest-note">游客清单仅保存在本机</view>
     <view class="segment">
       <view wx:for="{{filters}}" wx:key="*this" data-status="{{index - 1}}" bindtap="onFilterChange" class="center {{filterStatus == index - 1 ? 'selected' : ''}}">{{item}}</view>
     </view>
@@ -24,7 +25,7 @@
         <view class="row meta">
           <image class="icon" src="/assets/flag{{item.priority}}.png"/>{{labels[item.priority]}}优先级
           <view class="divider"/>
-          <image class="icon" src="/assets/lock.png"/>仅自己可见
+          <image class="icon" src="/assets/lock.png"/>{{guest ? '仅保存在本机' : '仅自己可见'}}
         </view>
       </view>
       <view class="more tap" bindtap="menu" data-id="{{item.id}}" aria-label="愿望操作">•••</view>

@@ -16,7 +16,7 @@ Page({
       birthdayText: birthday ? y + '年' + Number(m) + '月' + Number(d) + '日' : '' })
   },
   async run(task) {
-    if (!auth.enter(this) || this.data.busy) return
+    if (!api.token() || this.data.busy) return
     this.setData({ busy: true })
     try { await task() }
     catch (err) {
@@ -25,7 +25,12 @@ Page({
     } finally { this.setData({ busy: false, count: api.local().length }) }
   },
   onShow() { return this.refresh() },
+  login() {
+    wx.navigateTo({ url: '/pages/login/login' })
+  },
   refresh() {
+    auth.enter(this)
+    if (this.data.guest) return
     return this.run(async () => {
       this.setData({ failed: false })
       this.showProfile(await api.request('/me'))
@@ -42,10 +47,7 @@ Page({
         try { await api.request('/session', 'DELETE') }
         catch (err) { if (api.token()) api.notify(new Error('网络异常，仅退出当前设备')) }
         finally {
-          if (api.token()) {
-            wx.removeStorageSync('lcToken')
-            auth.requireLogin(auth.home)
-          }
+          if (api.token()) auth.endSession()
         }
       }
     })
@@ -53,7 +55,7 @@ Page({
   migrate() {
     wx.showModal({
       title: '移入当前微信账号？',
-      content: '本机的 ' + this.data.count + ' 条旧版愿望会移入云端，仅自己可见。成功后会从本机移除。',
+      content: '共 ' + this.data.count + ' 条本地愿望会移入云端，仅自己可见。成功后会从本机移除。',
       confirmText: '确认移入',
       success: r => {
         if (r.confirm) this.run(async () => {

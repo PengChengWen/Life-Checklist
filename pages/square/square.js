@@ -13,12 +13,13 @@ Page({
     try { await this.load(true) } finally { wx.stopPullDownRefresh() }
   },
   async load(refresh = false) {
-    if (!auth.enter(this) || this.data.saving) return
+    auth.enter(this)
+    if (this.data.saving) return
     const seq = this.seq = (this.seq || 0) + 1
     const token = api.token()
     this.setData({ ready: false, failed: false })
     try {
-      const wishes = await api.request('/wishes')
+      const wishes = await api.list()
       if (seq !== this.seq) return
       this.added = new Set(wishes.map(w => w.title))
       if (this.auth !== token) this.batch = null
