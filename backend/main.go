@@ -42,7 +42,7 @@ type Wish struct {
 	Description  string `gorm:"size:500" json:"description"`
 	Priority     int    `json:"priority"`
 	Status       int    `json:"status"`
-	Public       bool   `gorm:"index" json:"public"`
+	Public       bool   `gorm:"index" json:"-"`
 	CreateTime   int64  `json:"createTime"`
 	CompleteTime int64  `json:"completeTime"`
 }
@@ -71,6 +71,10 @@ func main() {
 	pool.SetMaxOpenConns(10)
 	pool.SetConnMaxLifetime(5 * time.Minute)
 	if err = db.AutoMigrate(&User{}, &Wish{}, &Session{}, &Import{}); err != nil {
+		log.Fatal(err)
+	}
+	// Retire historical visibility flags without deleting any wishes.
+	if err = db.Model(&Wish{}).Where("public = ?", true).Update("public", false).Error; err != nil {
 		log.Fatal(err)
 	}
 	a := API{db, strings.TrimSpace(os.Getenv("WX_SECRET"))}
@@ -107,7 +111,6 @@ func main() {
 	g.PUT("/wishes/:id", a.change)
 	g.GET("/wishes/:id", a.detail)
 	g.DELETE("/wishes/:id", a.change)
-	g.GET("/square", a.square)
 	srv := http.Server{Addr: "127.0.0.1:18276", Handler: r, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -213,25 +216,6 @@ func (a API) list(c *gin.Context) {
 		c.JSON(200, rows)
 	}
 }
-func (a API) square(c *gin.Context) {
-	rows := []Wish{}
-	q := a.db.Where("public=? AND user_id<>?", true, user(c).ID)
-	if v := c.Query("before"); v != "" {
-		id, err := strconv.ParseUint(v, 10, 64)
-		if err != nil {
-			invalid(c)
-			return
-		}
-		q = q.Where("id<?", id)
-	}
-	if good(c, q.Select("id", "title", "description").Order("id desc").Limit(20).Find(&rows).Error) {
-		out := make([]gin.H, 0, len(rows))
-		for _, w := range rows {
-			out = append(out, gin.H{"id": w.ID, "title": w.Title, "description": w.Description})
-		}
-		c.JSON(200, out)
-	}
-}
 func (w *Wish) prepare(uid uint64) bool {
 	w.ID = 0
 	w.UserID = uid
@@ -255,20 +239,32 @@ func (a API) add(c *gin.Context) {
 		invalid(c)
 		return
 	}
-	publish := w.Public
 	if !w.prepare(user(c).ID) {
 		invalid(c)
 		return
 	}
-	w.Public = publish
 	if good(c, a.db.Create(&w).Error) {
 		c.JSON(201, w)
 	}
 }
+
+// Preserve the original JSON field order for retry keys, including the retired visibility flag.
+type legacyWish struct {
+	ID           uint64 `json:"id"`
+	UserID       uint64 `json:"-"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
+	Priority     int    `json:"priority"`
+	Status       int    `json:"status"`
+	Public       bool   `json:"public"`
+	CreateTime   int64  `json:"createTime"`
+	CompleteTime int64  `json:"completeTime"`
+}
+
 func (a API) migrate(c *gin.Context) {
 	var b struct {
 		Source string
-		Items  []Wish
+		Items  []legacyWish
 	}
 	if c.ShouldBindJSON(&b) != nil || len(b.Source) < 8 || len(b.Source) > 64 || len(b.Items) == 0 || len(b.Items) > 1000 {
 		invalid(c)
@@ -281,8 +277,10 @@ func (a API) migrate(c *gin.Context) {
 		return
 	}
 	key := digest(b.Source + ":" + string(raw))
-	for i := range b.Items {
-		if !b.Items[i].prepare(uid) {
+	items := make([]Wish, len(b.Items))
+	for i, w := range b.Items {
+		items[i] = Wish(w)
+		if !items[i].prepare(uid) {
 			invalid(c)
 			return
 		}
@@ -292,7 +290,7 @@ func (a API) migrate(c *gin.Context) {
 		if result.Error != nil || result.RowsAffected == 0 {
 			return result.Error
 		}
-		return tx.CreateInBatches(&b.Items, 100).Error
+		return tx.CreateInBatches(&items, 100).Error
 	})
 	if good(c, err) {
 		c.Status(204)
@@ -328,7 +326,6 @@ func (a API) change(c *gin.Context) {
 	} else {
 		var p struct {
 			Status      *int
-			Public      *bool
 			Title       *string
 			Description *string
 			Priority    *int
@@ -371,9 +368,6 @@ func (a API) change(c *gin.Context) {
 			if *p.Status == 1 {
 				fields["complete_time"] = time.Now().UnixMilli()
 			}
-		}
-		if p.Public != nil {
-			fields["public"] = *p.Public
 		}
 		if len(fields) == 0 {
 			invalid(c)

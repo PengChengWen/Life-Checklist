@@ -24,7 +24,7 @@
         <view class="row meta">
           <image class="icon" src="/assets/flag{{item.priority}}.png"/>{{labels[item.priority]}}优先级
           <view class="divider"/>
-          <image class="icon" src="/assets/{{item.public?'globe':'lock'}}.png"/>{{item.public?'已公开':'仅自己可见'}}
+          <image class="icon" src="/assets/lock.png"/>仅自己可见
         </view>
       </view>
       <view class="more tap" bindtap="menu" data-id="{{item.id}}" aria-label="愿望操作">•••</view>

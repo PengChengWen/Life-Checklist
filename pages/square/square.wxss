@@ -8,3 +8,11 @@
 .tent { background:#fff0e2; }
 .book { background:#e3efff; }
 .leaf { background:#e2f9ed; }
+
+.categories { white-space:nowrap; width:100%; }
+.chip { display:inline-block; background:white; color:#575765; border-radius:36rpx; margin-right:14rpx; padding:13rpx 26rpx; font-size:28rpx; }
+.chip.active { background:var(--accent); color:white; font-weight:600; }
+.toolbar { margin:4rpx 6rpx 6rpx; }
+.shuffle { padding:20rpx 0; color:var(--accent); font-weight:600; font-size:28rpx; }
+button.join { margin:0 0 0 16rpx; padding:0; width:80rpx; height:80rpx; border-radius:50%; color:var(--accent); background:#efeeff; font-size:42rpx; line-height:1; }
+button.join.added { color:#198453; background:#e2f9ed; font-size:36rpx; }

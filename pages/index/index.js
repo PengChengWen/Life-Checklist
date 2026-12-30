@@ -32,8 +32,8 @@ Page({
     const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
     if (!row) return
     wx.showActionSheet({
-      itemList: ['编辑愿望', row.public ? '撤回公开' : '公开到愿望广场', '删除愿望'],
-      success: r => [this.editItem,this.togglePublic,this.deleteItem][r.tapIndex].call(this,e)
+      itemList: ['编辑愿望', '删除愿望'],
+      success: r => [this.editItem,this.deleteItem][r.tapIndex].call(this,e)
     })
   },
   onFilterChange(e) {
@@ -57,18 +57,6 @@ Page({
   toggleStatus(e) {
     const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
     if (row) this.update(row.id, { status: 1 - row.status })
-  },
-
-  togglePublic(e) {
-    const row = this.rows.find(w => w.id === e.currentTarget.dataset.id)
-    if (!row || !this.auth) return
-    if (row.public) return this.update(row.id, { public: false })
-    wx.showModal({
-      title: '公开到愿望广场？',
-      content: '其他登录用户将看到标题和完整描述。请确认没有个人隐私信息。你可以随时撤回。',
-      confirmText: '确认公开',
-      success: r => { if (r.confirm) this.update(row.id, { public: true }) }
-    })
   },
 
   deleteItem(e) {

@@ -1,45 +1,74 @@
 const api = require('../../utils/api')
 const auth = require('../../utils/auth')
-
-function icon(title) {
-  if (/书|阅读|学|读|写/.test(title)) return 'book'
-  if (/树|花|草|植|种|自然/.test(title)) return 'leaf'
-  if (/山|海|旅行|露营|日出|徒步|去/.test(title)) return 'tent'
-  return 'star'
-}
+const templates = require('./templates')
+const batchSize = 8
 
 Page({
-  data: { rows: [], more: false },
-  onShow() { return this.load(true) },
-  async onPullDownRefresh() { await this.load(true); wx.stopPullDownRefresh() },
-  onReachBottom() { if (this.data.more && !this.data.busy) this.load(false) },
-  retry() { this.load(!this.data.rows.length) },
-  read(e) {
-    const id = this.data.rows[e.currentTarget.dataset.index].id
-    this.setData({ expanded: this.data.expanded === id ? null : id })
+  data: {
+    categories: ['全部', ...new Set(templates.map(t => t.category))],
+    category: '全部', rows: [], ready: false
   },
-  actions(e) {
-    const row = this.data.rows[e.currentTarget.dataset.index]
-    wx.showActionSheet({
-      itemList: ['查看完整愿望', '复制愿望文字'],
-      success: r => {
-        if (r.tapIndex === 0) wx.showModal({ title: row.title, content: row.description, showCancel: false })
-        else wx.setClipboardData({ data: row.title + '\n' + row.description })
-      }
-    })
+  onShow() { return this.load() },
+  async onPullDownRefresh() {
+    try { await this.load(true) } finally { wx.stopPullDownRefresh() }
   },
-  async load(reset) {
-    if (!auth.enter(this)) return
+  async load(refresh = false) {
+    if (!auth.enter(this) || this.data.saving) return
     const seq = this.seq = (this.seq || 0) + 1
-    const rows = reset ? [] : this.data.rows
-    this.setData({ rows, failed: false, busy: true, more: false })
+    const token = api.token()
+    this.setData({ ready: false, failed: false })
     try {
-      const page = await api.request('/square' + (rows.length ? '?before=' + rows[rows.length - 1].id : ''))
-      if (seq === this.seq) this.setData({
-        ready: true, rows: rows.concat(page.map(r => ({ ...r, icon: icon(r.title) }))), more: page.length === 20
-      })
+      const wishes = await api.request('/wishes')
+      if (seq !== this.seq) return
+      this.added = new Set(wishes.map(w => w.title))
+      if (this.auth !== token) this.batch = null
+      this.auth = token
+      if (!this.batch || refresh) this.shuffle()
+      else this.render()
     } catch (err) {
       if (seq === this.seq) this.setData({ failed: true })
-    } finally { if (seq === this.seq) this.setData({ busy: false }) }
+    }
+  },
+  retry() { return this.load() },
+  filter(e) {
+    const category = e.currentTarget.dataset.category
+    if (category === this.data.category) return
+    this.setData({ category })
+    this.shuffle()
+  },
+  shuffle() {
+    const category = this.data.category
+    const previous = new Set(this.batch || [])
+    const pool = templates.filter(t => (category === '全部' || t.category === category) && !previous.has(t))
+    this.batch = []
+    while (pool.length && this.batch.length < batchSize) {
+      const i = Math.floor(Math.random() * pool.length)
+      this.batch.push(pool.splice(i, 1)[0])
+    }
+    this.setData({ expanded: null })
+    this.render()
+  },
+  render() {
+    const rows = this.batch.map(t => ({ ...t, added: this.added.has(t.title) }))
+    this.setData({ rows, ready: true })
+  },
+  read(e) {
+    const id = e.currentTarget.dataset.id
+    this.setData({ expanded: this.data.expanded === id ? null : id })
+  },
+  async join(e) {
+    if (!this.data.ready || this.data.saving) return
+    if (api.token() !== this.auth) return this.load()
+    const row = this.batch.find(t => t.id === e.currentTarget.dataset.id)
+    if (!row || this.added.has(row.title)) return
+    this.setData({ saving: row.id })
+    try {
+      await api.add({ title: row.title, description: row.description, priority: 1 })
+      this.added.add(row.title)
+      this.render()
+      wx.showToast({ title: '已加入人生清单' })
+    } catch (err) {
+      api.notify(err)
+    } finally { this.setData({ saving: null }) }
   }
 })

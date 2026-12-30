@@ -1,18 +1,26 @@
 <view class="screen">
   <view style="height:{{top + bar}}px"></view>
-  <view class="title">愿望广场</view>
-  <view class="sub">从别人的愿望中寻找灵感</view>
+  <view class="title">愿望灵感</view>
+  <view class="sub">探索人生的更多可能</view>
   <image class="landscape" src="/assets/mountains.png" mode="widthFix"/>
-  <view wx:for="{{rows}}" wx:key="id" class="row card inspiration">
-    <view class="badge center {{item.icon}}"><image src="/assets/{{item.icon}}.png"/></view>
-    <view class="grow tap" bindtap="read" data-index="{{index}}">
-      <view class="bold clamp">{{item.title}}</view>
-      <view class="desc {{expanded == item.id?'':'clamp'}}">{{item.description}}</view>
+  <view class="hint tap" wx:if="{{failed}}" bindtap="retry">读取清单失败，点击重试</view>
+  <view class="hint" wx:elif="{{!ready}}">正在读取清单…</view>
+  <block wx:else>
+    <scroll-view scroll-x class="categories" show-scrollbar="{{false}}">
+      <view wx:for="{{categories}}" wx:key="*this" class="chip tap {{item === category ? 'active' : ''}}" data-category="{{item}}" bindtap="filter">{{item}}</view>
+    </scroll-view>
+    <view class="row toolbar">
+      <view class="grow muted">精选灵感 · 点 ＋ 加入清单</view>
+      <view class="tap shuffle" bindtap="shuffle">↻ 换一批</view>
     </view>
-    <view class="tap more" bindtap="actions" data-index="{{index}}" aria-label="更多操作">•••</view>
-  </view>
-  <view class="hint" wx:if="{{busy}}">正在加载…</view>
-  <view class="hint" wx:elif="{{failed}}" bindtap="retry">加载失败，点击重试</view>
-  <view class="hint" wx:elif="{{ready && !rows.length}}">暂时没有其他人公开的愿望</view>
-  <view class="hint" wx:elif="{{ready && !more}}">已看完所有愿望</view>
+    <view wx:for="{{rows}}" wx:key="id" class="row card inspiration">
+      <view class="badge center {{item.icon}}"><image src="/assets/{{item.icon}}.png"/></view>
+      <view class="grow tap" bindtap="read" data-id="{{item.id}}">
+        <view class="bold clamp">{{item.title}}</view>
+        <view class="desc {{expanded == item.id?'':'clamp'}}">{{item.description}}</view>
+      </view>
+      <button class="join center {{item.added?'added':''}}" bindtap="join" data-id="{{item.id}}" disabled="{{item.added || !!saving}}" loading="{{saving === item.id}}" aria-label="{{item.added?'已加入':'加入清单'}} {{item.title}}">{{saving === item.id ? '' : (item.added?'✓':'＋')}}</button>
+    </view>
+    <view class="center tap shuffle" bindtap="shuffle">↻ 随机换一批</view>
+  </block>
 </view>

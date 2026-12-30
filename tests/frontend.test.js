@@ -79,8 +79,8 @@ test('guest access is blocked, old data migrates only after login and 401 clears
   assert.ok(url.startsWith('/pages/login/login?next='))
 })
 
-test('edit form loads, resets, confirms publication and submits only editable fields', async () => {
-  let page, sent, confirm = false
+test('edit form loads, resets, submits only editable fields', async () => {
+  let page, sent
   const auth = 'test-session'
   const row = { title: '原始', description: '描述', priority: 2, public: false, status: 1 }
   global.Page = p => { page = p }
@@ -89,7 +89,6 @@ test('edit form loads, resets, confirms publication and submits only editable fi
     setNavigationBarTitle() {},
     showToast() {},
     switchTab() {},
-    showModal: r => r.success({ confirm }),
     request(r) {
       assert.ok(r.url.endsWith('/wishes/8'))
       if (r.method === 'GET') return r.success({ statusCode: 200, data: row })
@@ -105,10 +104,57 @@ test('edit form loads, resets, confirms publication and submits only editable fi
   page.setData({ title: '修改' })
   page.onReset()
   assert.equal(page.data.title, '原始')
-  page.setData({ title: ' 修改 ', isPublic: true, priority: 0 })
+  page.setData({ title: ' 修改 ', priority: 0 })
   await page.onSubmit()
-  assert.equal(sent, undefined)
-  confirm = true
-  await page.onSubmit()
-  assert.deepEqual(sent, { method: 'PUT', data: { title: '修改', description: '描述', priority: 0, public: true } })
+  assert.deepEqual(sent, { method: 'PUT', data: { title: '修改', description: '描述', priority: 0 } })
+})
+
+test('inspiration batches filter locally and add private wishes once', async () => {
+  const templates = require('../pages/square/templates')
+  assert.equal(new Set(templates.map(t => t.title)).size, 200)
+  assert.ok(templates.every(t => t.title.length <= 50 && t.description && t.description.length <= 500))
+  let page, pending
+  const wishes = [], posts = []
+  global.Page = p => { page = p; p.setData = patch => Object.assign(p.data, patch) }
+  global.wx = {
+    getStorageSync: () => 'token',
+    showToast() {},
+    request(r) {
+      assert.ok(r.url.endsWith('/wishes'))
+      if (r.method === 'GET') return r.success({ statusCode: 200, data: wishes })
+      posts.push(r.data)
+      pending = r
+    }
+  }
+  require('../pages/square/square')
+  await page.onShow()
+  const event = dataset => ({ currentTarget: { dataset } })
+  assert.equal(page.data.categories.length, 9)
+  for (const category of page.data.categories) {
+    page.filter(event({ category }))
+    const ids = new Set(page.data.rows.map(t => t.id))
+    assert.equal(ids.size, 8)
+    page.shuffle()
+    assert.equal(page.data.rows.length, 8)
+    assert.ok(page.data.rows.every(t => !ids.has(t.id) && (category === '全部' || t.category === category)))
+  }
+  const { id, title, description } = page.data.rows[0]
+  const tap = event({ id })
+  const first = page.join(tap)
+  await page.join(tap)
+  assert.deepEqual(posts, [{ title, description, priority: 1 }])
+  pending.fail()
+  await first
+  assert.equal(page.data.rows[0].added, false)
+  const retry = page.join(tap)
+  wishes.push(posts[1])
+  pending.success({ statusCode: 201, data: wishes[0] })
+  await retry
+  assert.ok(page.data.rows[0].added)
+  await page.onShow()
+  await page.join(tap)
+  assert.equal(posts.length, 2)
+  wishes.pop()
+  await page.onShow()
+  assert.equal(page.data.rows[0].added, false)
 })

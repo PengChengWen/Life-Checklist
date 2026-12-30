@@ -6,7 +6,4 @@
 .form input { height:60rpx; }
 .form textarea { height:185rpx; }
 .segment { margin:20rpx 0 34rpx; }
-.publish { border:2rpx solid #ededf4; border-radius:20rpx; padding:14rpx 16rpx; font-weight:550; margin-bottom:10rpx; }
-.publish switch { transform:scale(.86); transform-origin:right; }
-.publish .icon { width:38rpx; height:38rpx; }
 .reset { color:#534ed0; padding:32rpx; }

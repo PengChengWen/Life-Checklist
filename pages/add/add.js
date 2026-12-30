@@ -2,7 +2,7 @@ const api = require('../../utils/api')
 const auth = require('../../utils/auth')
 Page({
   data: {
-    editing: false, saving: false, isPublic: false,
+    editing: false, saving: false,
     title: '', description: '', priority: 1, labels: ['低','中','高']
   },
   onLoad(options) {
@@ -28,7 +28,7 @@ Page({
       } else {
         if (!Number.isSafeInteger(this.id) || this.id < 1) throw new Error('愿望不存在')
         const w = await api.detail(this.id)
-        this.original = { title: w.title, description: w.description, priority: w.priority, isPublic: !!w.public }
+        this.original = { title: w.title, description: w.description, priority: w.priority }
         this.setData(this.original)
       }
       this.setData({ ready: true })
@@ -37,7 +37,6 @@ Page({
       api.notify(err)
     } finally { this.setData({ loading: false }) }
   },
-  onVisibility(e) { this.setData({ isPublic: e.detail.value }) },
 
   onInputTitle(e) {
     this.setData({
@@ -81,19 +80,9 @@ Page({
 
     if (this.data.saving || this.data.loading || this.data.failed) return
     this.setData({ saving: true })
-    const { editing, isPublic } = this.data
+    const { editing } = this.data
     try {
-      const fields = { title: title.trim(), description: description.trim(), priority, public: isPublic }
-      if (isPublic) {
-          const ok = await new Promise(resolve => wx.showModal({
-            title: '确认公开这条愿望？',
-            content: '其他登录用户将看到完整标题和描述，请确认没有隐私信息。',
-            confirmText: '确认公开',
-            success: r => resolve(r.confirm),
-            fail: () => resolve(false)
-          }))
-          if (!ok) return
-      }
+      const fields = { title: title.trim(), description: description.trim(), priority }
       if (this.auth !== api.token()) throw new Error('登录状态已变化，请返回清单')
       if (editing) await api.change(this.id, fields)
       else await api.add(fields)
@@ -112,7 +101,6 @@ Page({
     this.setData({
       title: '',
       description: '',
-      isPublic: false,
       priority: 1
     })
   }

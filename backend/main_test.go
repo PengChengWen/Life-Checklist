@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -24,5 +25,25 @@ func TestPrepare(t *testing.T) {
 		if bad.prepare(7) {
 			t.Errorf("accepted invalid wish: %+v", bad)
 		}
+	}
+}
+
+func TestRetiredVisibility(t *testing.T) {
+	data := []byte(`{"title":"test","description":"private","public":true}`)
+	var w Wish
+	if err := json.Unmarshal(data, &w); err != nil || w.Public {
+		t.Fatal("accepted visibility flag")
+	}
+	var old legacyWish
+	if err := json.Unmarshal(data, &old); err != nil || !old.Public {
+		t.Fatal("lost legacy retry input")
+	}
+	w = Wish(old)
+	out, err := json.Marshal(w)
+	if err != nil || strings.Contains(string(out), "public") {
+		t.Fatal("exposed visibility flag")
+	}
+	if !w.prepare(7) || w.Public {
+		t.Fatal("imported public wish")
 	}
 }

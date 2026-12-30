@@ -28,7 +28,7 @@
       },
       {
         "pagePath": "pages/square/square",
-        "text": "愿望广场",
+        "text": "愿望灵感",
         "iconPath": "assets/square.png",
         "selectedIconPath": "assets/square-on.png"
       },
